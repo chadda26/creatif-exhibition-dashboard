@@ -63,7 +63,7 @@ export async function fetchVisitorLeads(params: LeadQueryParams): Promise<Pagina
     const safeTerm = term.replace(/[,()]/g, ' ').trim();
     if (safeTerm) {
       query = query.or(
-        `${cols.visitorName}.ilike.%${safeTerm}%,${cols.mobileNumber}.ilike.%${safeTerm}%,${cols.companyName}.ilike.%${safeTerm}%`,
+        `${cols.visitorName}.ilike.%${safeTerm}%,${cols.mobileNumber}.ilike.%${safeTerm}%,${cols.companyName}.ilike.%${safeTerm}%,${cols.visitorDetails}.ilike.%${safeTerm}%`,
       );
     }
   }
@@ -112,7 +112,7 @@ export async function fetchAllLeadsForAnalytics(
       const safeTerm = term.replace(/[,()]/g, ' ').trim();
       if (safeTerm) {
         query = query.or(
-          `${cols.visitorName}.ilike.%${safeTerm}%,${cols.mobileNumber}.ilike.%${safeTerm}%,${cols.companyName}.ilike.%${safeTerm}%`,
+          `${cols.visitorName}.ilike.%${safeTerm}%,${cols.mobileNumber}.ilike.%${safeTerm}%,${cols.companyName}.ilike.%${safeTerm}%,${cols.visitorDetails}.ilike.%${safeTerm}%`,
         );
       }
     }
@@ -190,8 +190,11 @@ export async function createVisitorLead(input: NewVisitorLeadInput): Promise<Vis
     throw new Error('Visitor WhatsApp consent is mandatory before registration.');
   }
 
+  const trimmedDetails = input.visitorDetails?.trim() || null;
+
   const payload = {
     [cols.visitorName]: input.visitorName.trim(),
+    [cols.visitorDetails]: trimmedDetails,
     [cols.mobileNumber]: input.mobileNumber.trim(),
     [cols.companyName]: input.companyName.trim(),
     [cols.consentGiven]: true,

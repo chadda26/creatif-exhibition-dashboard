@@ -1,8 +1,11 @@
-import React from 'react';
+import React, { useState } from 'react';
 import {
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
+  ChevronUp,
   Download,
+  FileText,
   Filter,
   Loader2,
   RefreshCw,
@@ -50,6 +53,20 @@ export const LeadTable: React.FC<LeadTableProps> = ({
   onExportCsv,
   onRefresh,
 }) => {
+  const [expandedLeadIds, setExpandedLeadIds] = useState<Set<string>>(() => new Set());
+
+  const toggleExpanded = (leadId: string) => {
+    setExpandedLeadIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(leadId)) {
+        next.delete(leadId);
+      } else {
+        next.add(leadId);
+      }
+      return next;
+    });
+  };
+
   const totalPages = Math.max(1, Math.ceil(totalCount / query.pageSize));
   const startItem = totalCount === 0 ? 0 : (query.page - 1) * query.pageSize + 1;
   const endItem = Math.min(totalCount, query.page * query.pageSize);
@@ -196,18 +213,39 @@ export const LeadTable: React.FC<LeadTableProps> = ({
                   lead.whatsappStatus === 'sent' ||
                   lead.whatsappStatus === 'delivered' ||
                   lead.whatsappStatus === 'read';
+                const isExpanded = expandedLeadIds.has(lead.id);
+                const hasDetails = Boolean(lead.visitorDetails);
 
                 return (
-                  <tr key={lead.id} className="transition hover:bg-slate-50/70">
-                    <td className="px-4 py-3">
-                      <div className="font-semibold text-slate-900">{lead.visitorName}</div>
-                      <div className="mt-0.5 flex items-center gap-1 text-[11px] text-slate-500">
-                        <ShieldCheck
-                          className={`h-3 w-3 ${lead.consentGiven ? 'text-emerald-600' : 'text-slate-300'}`}
-                        />
-                        <span>{lead.consentGiven ? 'Consent verified' : 'No consent'}</span>
-                      </div>
-                    </td>
+                  <React.Fragment key={lead.id}>
+                    <tr className="transition hover:bg-slate-50/70">
+                      <td className="px-4 py-3">
+                        <div className="font-semibold text-slate-900">{lead.visitorName}</div>
+                        <div className="mt-0.5 flex flex-wrap items-center gap-2 text-[11px] text-slate-500">
+                          <span className="inline-flex items-center gap-1">
+                            <ShieldCheck
+                              className={`h-3 w-3 ${lead.consentGiven ? 'text-emerald-600' : 'text-slate-300'}`}
+                            />
+                            <span>{lead.consentGiven ? 'Consent verified' : 'No consent'}</span>
+                          </span>
+                          {hasDetails && (
+                            <button
+                              type="button"
+                              onClick={() => toggleExpanded(lead.id)}
+                              aria-expanded={isExpanded}
+                              className="inline-flex items-center gap-1 rounded-md bg-indigo-50 px-1.5 py-0.5 font-medium text-indigo-700 transition hover:bg-indigo-100"
+                            >
+                              <FileText className="h-3 w-3" />
+                              <span>{isExpanded ? 'Hide details' : 'View details'}</span>
+                              {isExpanded ? (
+                                <ChevronUp className="h-3 w-3" />
+                              ) : (
+                                <ChevronDown className="h-3 w-3" />
+                              )}
+                            </button>
+                          )}
+                        </div>
+                      </td>
 
                     <td className="px-4 py-3 font-mono text-xs text-slate-700 tabular-nums">
                       {formatIndianMobileDisplay(lead.mobileNumber)}
@@ -286,6 +324,22 @@ export const LeadTable: React.FC<LeadTableProps> = ({
                       </button>
                     </td>
                   </tr>
+                  {isExpanded && hasDetails && (
+                    <tr className="bg-slate-50/75">
+                      <td colSpan={6} className="px-4 py-3">
+                        <div className="rounded-xl border border-slate-200 bg-white px-3.5 py-2.5">
+                          <div className="mb-1 flex items-center gap-1.5 text-[11px] font-semibold tracking-wide text-slate-500 uppercase">
+                            <FileText className="h-3.5 w-3.5 text-indigo-600" />
+                            <span>Visitor Details / Requirements</span>
+                          </div>
+                          <p className="whitespace-pre-wrap text-xs leading-relaxed text-slate-700">
+                            {lead.visitorDetails}
+                          </p>
+                        </div>
+                      </td>
+                    </tr>
+                  )}
+                  </React.Fragment>
                 );
               })
             )}

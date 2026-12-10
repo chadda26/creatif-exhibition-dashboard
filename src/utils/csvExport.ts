@@ -40,6 +40,7 @@ export function generateLeadsCsv(leads: VisitorLead[]): string {
   const headers = [
     'Lead ID',
     'Visitor Name',
+    'Visitor Details / Requirements',
     'Mobile (+91)',
     'Company Name',
     'WhatsApp Consent',
@@ -54,6 +55,7 @@ export function generateLeadsCsv(leads: VisitorLead[]): string {
   const rows = leads.map((lead) => [
     sanitizeTextCell(lead.id),
     sanitizeTextCell(lead.visitorName),
+    sanitizeTextCell(lead.visitorDetails ?? ''),
     formatPhoneCellForExcel(lead.mobileNumber),
     sanitizeTextCell(lead.companyName),
     sanitizeTextCell(lead.consentGiven ? 'Yes' : 'No'),

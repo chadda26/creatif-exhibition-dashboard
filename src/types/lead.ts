@@ -11,6 +11,7 @@ export const WHATSAPP_STATUSES: readonly WhatsAppStatus[] = [
 export interface VisitorLead {
   id: string;
   visitorName: string;
+  visitorDetails: string | null;
   mobileNumber: string;
   companyName: string;
   consentGiven: boolean;
@@ -24,6 +25,7 @@ export interface VisitorLead {
 
 export interface NewVisitorLeadInput {
   visitorName: string;
+  visitorDetails?: string | null;
   mobileNumber: string;
   companyName: string;
   consentGiven: boolean;

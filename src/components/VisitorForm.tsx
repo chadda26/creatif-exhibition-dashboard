@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Building2, CheckCircle2, Loader2, Phone, Send, User, UserPlus } from 'lucide-react';
+import { Building2, CheckCircle2, FileText, Loader2, Phone, Send, User, UserPlus } from 'lucide-react';
 import { WHATSAPP_TEMPLATE_NAME } from '../lib/supabase';
 import { createVisitorLead, sendBrochureToLead } from '../services/leadsService';
 import type { VisitorLead } from '../types/lead';
@@ -11,6 +11,7 @@ interface VisitorFormProps {
 
 export const VisitorForm: React.FC<VisitorFormProps> = ({ onLeadCreated }) => {
   const [name, setName] = useState('');
+  const [visitorDetails, setVisitorDetails] = useState('');
   const [phoneInput, setPhoneInput] = useState('');
   const [company, setCompany] = useState('');
   const [consent, setConsent] = useState(false);
@@ -49,12 +50,14 @@ export const VisitorForm: React.FC<VisitorFormProps> = ({ onLeadCreated }) => {
     try {
       const created = await createVisitorLead({
         visitorName: trimmedName,
+        visitorDetails: visitorDetails.trim() || null,
         mobileNumber: validatedPhone.normalized,
         companyName: trimmedCompany,
         consentGiven: true,
       });
 
       setName('');
+      setVisitorDetails('');
       setPhoneInput('');
       setCompany('');
       setConsent(false);
@@ -135,6 +138,24 @@ export const VisitorForm: React.FC<VisitorFormProps> = ({ onLeadCreated }) => {
               onChange={(e) => setName(e.target.value)}
               placeholder="e.g. Aarav Sharma"
               className="w-full rounded-xl border border-slate-300 bg-white py-2 pr-3 pl-9 text-sm text-slate-900 outline-none transition focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20"
+            />
+          </div>
+        </div>
+
+        <div>
+          <label htmlFor="visitor-details" className="mb-1 flex items-center justify-between text-xs font-semibold text-slate-700">
+            <span>Visitor Details / Requirements</span>
+            <span className="font-normal text-slate-400">Optional</span>
+          </label>
+          <div className="relative">
+            <FileText className="pointer-events-none absolute top-2.5 left-3 h-4 w-4 text-slate-400" />
+            <textarea
+              id="visitor-details"
+              rows={3}
+              value={visitorDetails}
+              onChange={(e) => setVisitorDetails(e.target.value)}
+              placeholder="Write visitor interests, products discussed, questions, pricing requests, demo requirements, or follow-up notes..."
+              className="w-full resize-y rounded-xl border border-slate-300 bg-white py-2 pr-3 pl-9 text-sm text-slate-900 outline-none transition focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20"
             />
           </div>
         </div>

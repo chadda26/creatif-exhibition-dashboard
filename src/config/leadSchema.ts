@@ -4,6 +4,7 @@ import { WHATSAPP_STATUSES } from '../types/lead';
 export const LEAD_COLUMNS = {
   id: 'id',
   visitorName: 'visitor_name',
+  visitorDetails: 'visitor_details',
   mobileNumber: 'mobile_number',
   companyName: 'company_name',
   consentGiven: 'consent_given',
@@ -18,6 +19,7 @@ export const LEAD_COLUMNS = {
 export const VISITOR_LEADS_SELECT_COLUMNS = [
   LEAD_COLUMNS.id,
   LEAD_COLUMNS.visitorName,
+  LEAD_COLUMNS.visitorDetails,
   LEAD_COLUMNS.mobileNumber,
   LEAD_COLUMNS.companyName,
   LEAD_COLUMNS.consentGiven,
@@ -63,6 +65,7 @@ export function normalizeLeadRow(row: Record<string, unknown>): VisitorLead {
   return {
     id: asStringOrNull(row[cols.id]) ?? '',
     visitorName: asStringOrNull(row[cols.visitorName]) ?? 'Unknown Visitor',
+    visitorDetails: asStringOrNull(row[cols.visitorDetails]),
     mobileNumber: asStringOrNull(row[cols.mobileNumber]) ?? '',
     companyName: asStringOrNull(row[cols.companyName]) ?? '—',
     consentGiven: asBoolean(row[cols.consentGiven]),

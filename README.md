@@ -37,6 +37,7 @@ Exhibition visitor lead registration, one-click WhatsApp brochure dispatch (`cre
 The dashboard maps directly to the existing `public.visitor_leads` columns without altering tables or RLS policies:
 - `id`
 - `visitor_name`
+- `visitor_details` (nullable `TEXT`)
 - `mobile_number`
 - `company_name`
 - `consent_given`
