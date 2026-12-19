@@ -1,9 +1,15 @@
 import React, { useState } from 'react';
 import { Building2, CheckCircle2, FileText, Loader2, Phone, Send, User, UserPlus } from 'lucide-react';
+import type { CountryCode } from 'libphonenumber-js';
 import { WHATSAPP_TEMPLATE_NAME } from '../lib/supabase';
 import { createVisitorLead, sendBrochureToLead } from '../services/leadsService';
 import type { VisitorLead } from '../types/lead';
-import { validateIndianMobile } from '../utils/phone';
+import {
+  detectCountryFromInput,
+  validatePhoneNumber,
+  WHATSAPP_INDIA_ONLY_MESSAGE,
+} from '../utils/phone';
+import { CountryCodeSelect } from './CountryCodeSelect';
 
 interface VisitorFormProps {
   onLeadCreated: (lead: VisitorLead, feedback?: { type: 'success' | 'warning' | 'error'; text: string }) => void;
@@ -12,13 +18,24 @@ interface VisitorFormProps {
 export const VisitorForm: React.FC<VisitorFormProps> = ({ onLeadCreated }) => {
   const [name, setName] = useState('');
   const [visitorDetails, setVisitorDetails] = useState('');
+  const [selectedCountry, setSelectedCountry] = useState<CountryCode>('IN');
   const [phoneInput, setPhoneInput] = useState('');
   const [company, setCompany] = useState('');
   const [consent, setConsent] = useState(false);
   const [submittingMode, setSubmittingMode] = useState<'save' | 'save_and_send' | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
 
-  const phoneCheck = phoneInput.trim() ? validateIndianMobile(phoneInput) : null;
+  const phoneCheck = phoneInput.trim() ? validatePhoneNumber(phoneInput, selectedCountry) : null;
+  const isNonIndianWhatsAppRestricted =
+    selectedCountry !== 'IN' || Boolean(phoneCheck?.valid && !phoneCheck.isIndianWhatsAppEligible);
+
+  const handlePhoneInputChange = (value: string) => {
+    setPhoneInput(value);
+    const detected = detectCountryFromInput(value);
+    if (detected) {
+      setSelectedCountry(detected);
+    }
+  };
 
   const handleRegister = async (sendImmediately: boolean) => {
     setFormError(null);
@@ -30,9 +47,14 @@ export const VisitorForm: React.FC<VisitorFormProps> = ({ onLeadCreated }) => {
       return;
     }
 
-    const validatedPhone = validateIndianMobile(phoneInput);
+    const validatedPhone = validatePhoneNumber(phoneInput, selectedCountry);
     if (!validatedPhone.valid) {
-      setFormError(validatedPhone.error || 'Enter a valid +91 Indian mobile number.');
+      setFormError(validatedPhone.error || 'Enter a valid mobile number.');
+      return;
+    }
+
+    if (sendImmediately && !validatedPhone.isIndianWhatsAppEligible) {
+      setFormError(WHATSAPP_INDIA_ONLY_MESSAGE);
       return;
     }
 
@@ -51,13 +73,14 @@ export const VisitorForm: React.FC<VisitorFormProps> = ({ onLeadCreated }) => {
       const created = await createVisitorLead({
         visitorName: trimmedName,
         visitorDetails: visitorDetails.trim() || null,
-        mobileNumber: validatedPhone.normalized,
+        mobileNumber: validatedPhone.e164,
         companyName: trimmedCompany,
         consentGiven: true,
       });
 
       setName('');
       setVisitorDetails('');
+      setSelectedCountry('IN');
       setPhoneInput('');
       setCompany('');
       setConsent(false);
@@ -70,7 +93,7 @@ export const VisitorForm: React.FC<VisitorFormProps> = ({ onLeadCreated }) => {
         return;
       }
 
-      const sendResult = await sendBrochureToLead(created.id);
+      const sendResult = await sendBrochureToLead(created.id, created.mobileNumber);
       if (sendResult.ok) {
         onLeadCreated(
           {
@@ -101,7 +124,7 @@ export const VisitorForm: React.FC<VisitorFormProps> = ({ onLeadCreated }) => {
       <div className="mb-4 flex items-center justify-between">
         <div>
           <h2 className="font-display text-lg font-bold text-slate-900">Register Visitor</h2>
-          <p className="text-xs text-slate-500">Capture booth inquiries with verified +91 WhatsApp consent</p>
+          <p className="text-xs text-slate-500">Capture booth inquiries and verified WhatsApp consent</p>
         </div>
         <span className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600">
           <UserPlus className="h-4 w-4" />
@@ -162,24 +185,36 @@ export const VisitorForm: React.FC<VisitorFormProps> = ({ onLeadCreated }) => {
 
         <div>
           <label htmlFor="visitor-phone" className="mb-1 block text-xs font-semibold text-slate-700">
-            Indian Mobile Number (+91) <span className="text-rose-500">*</span>
+            Mobile Number <span className="text-rose-500">*</span>
           </label>
-          <div className="relative">
-            <Phone className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-slate-400" />
-            <input
-              id="visitor-phone"
-              type="tel"
-              inputMode="tel"
-              required
-              value={phoneInput}
-              onChange={(e) => setPhoneInput(e.target.value)}
-              placeholder="+91 98765 43210"
-              className="w-full rounded-xl border border-slate-300 bg-white py-2 pr-3 pl-9 text-sm text-slate-900 tabular-nums outline-none transition focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20"
+          <div className="flex items-center gap-2">
+            <CountryCodeSelect
+              value={selectedCountry}
+              onChange={setSelectedCountry}
+              disabled={submittingMode !== null}
             />
+            <div className="relative flex-1">
+              <Phone className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-slate-400" />
+              <input
+                id="visitor-phone"
+                type="tel"
+                inputMode="tel"
+                required
+                value={phoneInput}
+                onChange={(e) => handlePhoneInputChange(e.target.value)}
+                placeholder={selectedCountry === 'IN' ? '98765 43210' : 'Enter mobile number'}
+                className="w-full rounded-xl border border-slate-300 bg-white py-2 pr-3 pl-9 text-sm text-slate-900 tabular-nums outline-none transition focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20"
+              />
+            </div>
           </div>
           {phoneCheck && (
             <p className={`mt-1 text-[11px] ${phoneCheck.valid ? 'text-emerald-600' : 'text-amber-600'}`}>
-              {phoneCheck.valid ? `Normalized: ${phoneCheck.formatted}` : phoneCheck.error}
+              {phoneCheck.valid ? `E.164: ${phoneCheck.e164} (${phoneCheck.formatted})` : phoneCheck.error}
+            </p>
+          )}
+          {isNonIndianWhatsAppRestricted && (
+            <p className="mt-1 text-[11px] font-medium text-amber-700">
+              {WHATSAPP_INDIA_ONLY_MESSAGE}
             </p>
           )}
         </div>
@@ -233,7 +268,8 @@ export const VisitorForm: React.FC<VisitorFormProps> = ({ onLeadCreated }) => {
           <button
             type="button"
             onClick={() => void handleRegister(true)}
-            disabled={submittingMode !== null}
+            disabled={submittingMode !== null || isNonIndianWhatsAppRestricted}
+            title={isNonIndianWhatsAppRestricted ? WHATSAPP_INDIA_ONLY_MESSAGE : undefined}
             className="inline-flex items-center justify-center gap-2 rounded-xl bg-indigo-600 px-3.5 py-2.5 text-xs font-semibold text-white shadow-sm transition hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-60"
           >
             {submittingMode === 'save_and_send' ? (

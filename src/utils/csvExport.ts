@@ -1,5 +1,5 @@
 import type { VisitorLead } from '../types/lead';
-import { formatIndianMobileDisplay } from './phone';
+import { formatPhoneDisplay } from './phone';
 
 const FORMULA_TRIGGER = /^[=+\-@\t\r]/;
 
@@ -10,11 +10,11 @@ function sanitizeTextCell(value: string): string {
 }
 
 /**
- * Formats +91 mobile numbers as an Excel text literal (`="+91..."`)
- * so Excel neither converts 12 digits into scientific notation nor drops the leading `+`.
+ * Formats mobile numbers (Indian +91 and international E.164) as an Excel text literal (`="+..."`)
+ * so Excel neither converts long numbers into scientific notation nor drops the leading `+`.
  */
 function formatPhoneCellForExcel(phone: string): string {
-  const formatted = formatIndianMobileDisplay(phone);
+  const formatted = formatPhoneDisplay(phone);
   const escaped = formatted.replace(/"/g, '""');
   return `"=""${escaped}"""`;
 }
@@ -41,7 +41,7 @@ export function generateLeadsCsv(leads: VisitorLead[]): string {
     'Lead ID',
     'Visitor Name',
     'Visitor Details / Requirements',
-    'Mobile (+91)',
+    'Mobile Number',
     'Company Name',
     'WhatsApp Consent',
     'WhatsApp Status',

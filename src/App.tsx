@@ -26,6 +26,7 @@ import {
 } from './services/leadsService';
 import type { LeadQueryParams, VisitorLead } from './types/lead';
 import { downloadLeadsCsv } from './utils/csvExport';
+import { isIndianWhatsAppEligible, WHATSAPP_INDIA_ONLY_MESSAGE } from './utils/phone';
 
 type ActiveTab = 'desk' | 'analytics';
 
@@ -162,10 +163,18 @@ export function App() {
   };
 
   const handleSendBrochure = async (lead: VisitorLead) => {
+    if (!isIndianWhatsAppEligible(lead.mobileNumber)) {
+      setBanner({
+        type: 'warning',
+        text: WHATSAPP_INDIA_ONLY_MESSAGE,
+      });
+      return;
+    }
+
     setSendingLeadId(lead.id);
     setBanner(null);
     try {
-      const result = await sendBrochureToLead(lead.id);
+      const result = await sendBrochureToLead(lead.id, lead.mobileNumber);
       if (result.ok) {
         setBanner({
           type: 'success',

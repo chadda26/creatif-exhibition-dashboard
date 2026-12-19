@@ -11,6 +11,11 @@ import type {
   SendBrochureResponse,
   VisitorLead,
 } from '../types/lead';
+import {
+  filterWhatsAppEligibleLeads,
+  isIndianWhatsAppEligible,
+  WHATSAPP_INDIA_ONLY_MESSAGE,
+} from '../utils/phone';
 
 function requireSupabase() {
   if (!supabase) {
@@ -214,7 +219,19 @@ export async function createVisitorLead(input: NewVisitorLeadInput): Promise<Vis
   return normalizeLeadRow(data as unknown as Record<string, unknown>);
 }
 
-export async function sendBrochureToLead(leadId: string): Promise<SendBrochureResponse> {
+export async function sendBrochureToLead(
+  leadId: string,
+  mobileNumber?: string,
+): Promise<SendBrochureResponse> {
+  if (mobileNumber !== undefined && !isIndianWhatsAppEligible(mobileNumber)) {
+    return {
+      ok: false,
+      leadId,
+      code: 'NON_INDIAN_NUMBER',
+      error: WHATSAPP_INDIA_ONLY_MESSAGE,
+    };
+  }
+
   const client = requireSupabase();
   const { data: sessionData, error: sessionError } = await client.auth.getSession();
 
@@ -262,6 +279,30 @@ export async function sendBrochureToLead(leadId: string): Promise<SendBrochureRe
     leadId,
     status: parsed.status ?? 'sent',
     messageId: parsed.messageId ?? null,
+  };
+}
+
+export async function sendBrochureBulk(
+  leads: VisitorLead[],
+): Promise<{ results: SendBrochureResponse[]; skippedCount: number }> {
+  const { eligible, ineligible } = filterWhatsAppEligibleLeads(leads);
+  const skippedResults: SendBrochureResponse[] = ineligible.map((lead) => ({
+    ok: false,
+    leadId: lead.id,
+    code: isIndianWhatsAppEligible(lead.mobileNumber) ? 'NO_CONSENT' : 'NON_INDIAN_NUMBER',
+    error: isIndianWhatsAppEligible(lead.mobileNumber)
+      ? 'WhatsApp consent is required before sending brochure.'
+      : WHATSAPP_INDIA_ONLY_MESSAGE,
+  }));
+
+  const sentResults: SendBrochureResponse[] = [];
+  for (const lead of eligible) {
+    sentResults.push(await sendBrochureToLead(lead.id, lead.mobileNumber));
+  }
+
+  return {
+    results: [...sentResults, ...skippedResults],
+    skippedCount: ineligible.length,
   };
 }
 

@@ -16,7 +16,12 @@ import {
 } from 'lucide-react';
 import type { LeadQueryParams, VisitorLead, WhatsAppStatus } from '../types/lead';
 import { WHATSAPP_STATUSES } from '../types/lead';
-import { formatIndianMobileDisplay } from '../utils/phone';
+import {
+  formatPhoneDisplay,
+  getPhoneCountryFlag,
+  isIndianWhatsAppEligible,
+  WHATSAPP_INDIA_ONLY_MESSAGE,
+} from '../utils/phone';
 import { StatusBadge } from './StatusBadge';
 
 interface LeadTableProps {
@@ -115,7 +120,7 @@ export const LeadTable: React.FC<LeadTableProps> = ({
               type="search"
               value={query.search}
               onChange={(e) => onQueryChange({ search: e.target.value, page: 1 })}
-              placeholder="Search name, +91 mobile, or company..."
+              placeholder="Search name, mobile, company, or details..."
               className="w-full rounded-xl border border-slate-300 bg-slate-50/50 py-2 pr-3 pl-9 text-xs text-slate-900 outline-none transition focus:border-indigo-500 focus:bg-white focus:ring-2 focus:ring-indigo-500/20"
             />
           </div>
@@ -179,7 +184,7 @@ export const LeadTable: React.FC<LeadTableProps> = ({
           <thead>
             <tr className="border-b border-slate-200 bg-slate-50/80 text-[11px] font-semibold tracking-wider text-slate-500 uppercase">
               <th className="px-4 py-3">Visitor</th>
-              <th className="px-4 py-3">Mobile (+91)</th>
+              <th className="px-4 py-3">Mobile Number</th>
               <th className="px-4 py-3">Company</th>
               <th className="px-4 py-3">WhatsApp</th>
               <th className="px-4 py-3">Registered</th>
@@ -208,7 +213,9 @@ export const LeadTable: React.FC<LeadTableProps> = ({
                   ? formatDateTime(lead.whatsappDeliveredAt)
                   : null;
                 const isSending = sendingLeadId === lead.id;
-                const canSend = lead.consentGiven;
+                const isWhatsAppEligible = isIndianWhatsAppEligible(lead.mobileNumber);
+                const canSend = lead.consentGiven && isWhatsAppEligible;
+                const phoneFlag = getPhoneCountryFlag(lead.mobileNumber);
                 const alreadySent =
                   lead.whatsappStatus === 'sent' ||
                   lead.whatsappStatus === 'delivered' ||
@@ -248,7 +255,14 @@ export const LeadTable: React.FC<LeadTableProps> = ({
                       </td>
 
                     <td className="px-4 py-3 font-mono text-xs text-slate-700 tabular-nums">
-                      {formatIndianMobileDisplay(lead.mobileNumber)}
+                      <span className="inline-flex items-center gap-1.5">
+                        {phoneFlag && (
+                          <span className="text-sm leading-none" aria-hidden="true">
+                            {phoneFlag}
+                          </span>
+                        )}
+                        <span>{formatPhoneDisplay(lead.mobileNumber)}</span>
+                      </span>
                     </td>
 
                     <td className="px-4 py-3 text-xs font-medium text-slate-700">{lead.companyName}</td>
@@ -286,42 +300,51 @@ export const LeadTable: React.FC<LeadTableProps> = ({
                     </td>
 
                     <td className="px-4 py-3 text-right">
-                      <button
-                        type="button"
-                        disabled={!canSend || isSending}
-                        onClick={() => onSendBrochure(lead)}
-                        title={
-                          !canSend
-                            ? 'WhatsApp consent is required before sending brochure'
-                            : alreadySent
-                              ? 'Resend WhatsApp brochure via WaBotick'
-                              : 'Send WhatsApp brochure via WaBotick'
-                        }
-                        className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition disabled:cursor-not-allowed disabled:opacity-50 ${
-                          lead.whatsappStatus === 'failed'
-                            ? 'bg-rose-600 text-white hover:bg-rose-700'
-                            : alreadySent
-                              ? 'border border-slate-300 bg-white text-slate-700 hover:bg-slate-50'
-                              : 'bg-indigo-600 text-white hover:bg-indigo-700'
-                        }`}
-                      >
-                        {isSending ? (
-                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                        ) : lead.whatsappStatus === 'failed' || alreadySent ? (
-                          <RotateCw className="h-3.5 w-3.5" />
-                        ) : (
-                          <Send className="h-3.5 w-3.5" />
-                        )}
-                        <span>
-                          {isSending
-                            ? 'Sending...'
-                            : lead.whatsappStatus === 'failed'
-                              ? 'Retry'
+                      <div className="inline-flex flex-col items-end">
+                        <button
+                          type="button"
+                          disabled={!canSend || isSending}
+                          onClick={() => onSendBrochure(lead)}
+                          title={
+                            !isWhatsAppEligible
+                              ? WHATSAPP_INDIA_ONLY_MESSAGE
+                              : !lead.consentGiven
+                                ? 'WhatsApp consent is required before sending brochure'
+                                : alreadySent
+                                  ? 'Resend WhatsApp brochure via WaBotick'
+                                  : 'Send WhatsApp brochure via WaBotick'
+                          }
+                          className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition disabled:cursor-not-allowed disabled:opacity-50 ${
+                            lead.whatsappStatus === 'failed'
+                              ? 'bg-rose-600 text-white hover:bg-rose-700'
                               : alreadySent
-                                ? 'Resend'
-                                : 'Send Brochure'}
-                        </span>
-                      </button>
+                                ? 'border border-slate-300 bg-white text-slate-700 hover:bg-slate-50'
+                                : 'bg-indigo-600 text-white hover:bg-indigo-700'
+                          }`}
+                        >
+                          {isSending ? (
+                            <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                          ) : lead.whatsappStatus === 'failed' || alreadySent ? (
+                            <RotateCw className="h-3.5 w-3.5" />
+                          ) : (
+                            <Send className="h-3.5 w-3.5" />
+                          )}
+                          <span>
+                            {isSending
+                              ? 'Sending...'
+                              : lead.whatsappStatus === 'failed'
+                                ? 'Retry'
+                                : alreadySent
+                                  ? 'Resend'
+                                  : 'Send Brochure'}
+                          </span>
+                        </button>
+                        {!isWhatsAppEligible && (
+                          <span className="mt-1 max-w-[195px] text-right text-[10px] leading-tight text-amber-700">
+                            {WHATSAPP_INDIA_ONLY_MESSAGE}
+                          </span>
+                        )}
+                      </div>
                     </td>
                   </tr>
                   {isExpanded && hasDetails && (
